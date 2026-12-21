@@ -61,6 +61,7 @@ header .sub{opacity:.85;margin-top:4px}
       <div class="row"><span>Aşama</span><div class="seg" id="phaseSeg"><button data-act="phase" data-p="1" aria-pressed="true">1</button><button data-act="phase" data-p="2" aria-pressed="false">2</button><button data-act="phase" data-p="3" aria-pressed="false">3</button></div></div>
       <span id="st"></span>
     </div>
+    <div id="off" style="font-size:13px;opacity:.85;margin-top:8px"></div>
     <div class="p3" id="p3" hidden>Aşama 3'e geçmeden önce programı fizyoterapistine onaylat.</div>
   </div>
 </header>
@@ -542,7 +543,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)cl
 addEventListener('claude:export',e=>e.detail?.setRows?.('#vHist',H.map(s=>({Tarih:s.date,Tamamlanan:s.done+'/'+s.total,Aşama:String(s.phase),Ağrı:JSON.stringify(s.pain||{}),Not:s.note||''}))));
 
 S=merge(lsGet('vk_state'));H=lsGet('vk_hist')||[];
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const offEl=()=>document.getElementById('off');
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{offEl().textContent='İnternetsiz kullanıma hazır'});
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offEl().textContent=navigator.serviceWorker.controller?'İnternetsiz kullanıma hazır':'Uygulamayı kapatıp yeniden aç; sonra internetsiz çalışır'}).catch(()=>{offEl().textContent='İnternetsiz kullanım hazırlanamadı'});
+}
 render();
 boot();
 }
