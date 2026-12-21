@@ -142,6 +142,7 @@ summary{cursor:pointer;min-height:32px;display:flex;align-items:center;color:var
 .dlg{background:var(--panel);border-radius:16px;padding:20px;width:100%;max-width:520px}
 .dlg h2{font-size:30px}
 .dlg p{color:var(--mute)}
+.dl{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.dl input{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--chip);padding:0 10px;font-size:16px}
 .dlg textarea{width:100%;min-height:90px;border-radius:10px;border:1px solid var(--line);background:var(--chip);padding:10px;font-size:16px}
 .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;font-weight:500}
 </style>
@@ -425,27 +426,24 @@ function renderToday(){
   h+=`<div class="fin"><button class="btn sec2" data-act="reset">Sıfırla</button><button class="btn pri" data-act="finish">Seansı bitir</button></div>`;
   $('#vToday').innerHTML=h;
 }
+function sortedH(){return[...H].filter(s=>s&&s.date).sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.end||0)-(a.end||0))}
 function weekStart(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
 function renderHead(){
   const ws=ymd(weekStart(new Date())),n=H.filter(s=>s.date>=ws).length;
   $('#sWeek').textContent=n+'/2';
-  $('#sLast').textContent=H[0]?fmtD(pd(H[0].date)):'–';
+  const L0=sortedH()[0];$('#sLast').textContent=L0?fmtD(pd(L0.date)):'–';
   const t=tally();$('#sToday').textContent='%'+t.pct;$('#pbar').style.width=t.pct+'%';
   document.querySelectorAll('#phaseSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===S.phase)));
   $('#p3').hidden=S.phase!==3;
 }
 function renderHist(){
-  const ws=weekStart(new Date());let wk='';
-  for(let i=7;i>=0;i--){const a=new Date(ws);a.setDate(a.getDate()-7*i);const b=new Date(a);b.setDate(b.getDate()+7);
-    const A=ymd(a),B=ymd(b),n=H.filter(s=>s.date>=A&&s.date<B).length;
-    wk+=`<div class="wk"><span>${fmtD(a)}</span><div class="tr"><i class="${n>=2?'ok':''}" style="width:${Math.min(n/3,1)*100}%"></i><s></s></div><b>${n}</b></div>`}
-  let h=`<section class="sec"><div class="sh"><h2>Haftalık sıklık</h2><span>hedef: haftada 2</span></div><div class="card weeks">${wk}</div></section>
-  <section class="sec"><div class="sh"><h2>Seanslar</h2><span>${H.length} kayıt</span></div>`;
+  const HS=sortedH();
+  let h=`<section class="sec"><div class="sh"><h2>Seanslar</h2><span>${HS.length} kayıt</span></div>`;
   if(!H.length)h+=`<div class="empty">Henüz biten seans yok. Bir seansı bitirdiğinde burada görünecek.</div>`;
-  for(const s of H){
+  for(const s of HS){
     const p=s.pain||{},ps=[['knee','Diz'],['back','Bel'],['ach','Aşil']].filter(([k])=>p[k]!==''&&p[k]!=null).map(([k,l])=>l+' '+p[k]).join(' · ');
     const w=Array.isArray(s.w)?s.w:[];
-    h+=`<div class="card hc"><div class="row"><h3>${esc(fmtD(pd(s.date),{weekday:'long',day:'numeric',month:'long'}))}</h3><button class="del" data-act="del" data-id="${esc(s.id)}">Sil</button></div>
+    h+=`<div class="card hc"><div class="row"><h3>${esc(fmtD(pd(s.date),{weekday:'long',day:'numeric',month:'long'}))}</h3><button class="del" data-act="edate" data-id="${esc(s.id)}" data-d="${esc(s.date)}">Tarihi değiştir</button><button class="del" style="margin-left:12px" data-act="del" data-id="${esc(s.id)}">Sil</button></div>
     <div class="meta">%${s.total?Math.round(s.done/s.total*100):0} · ${s.done}/${s.total} set · Aşama ${esc(s.phase)}${s.mode==='short'?' · kısa seans':''}${s.jump==='atlandı'?' · sıçrama atlandı':''}</div>
     ${ps?`<p>Ağrı: ${esc(ps)}</p>`:''}${s.note?`<p>${esc(s.note)}</p>`:''}
     ${w.length?`<details><summary>Ağırlıklar</summary><ul>${w.map(x=>`<li>${esc(x.n)}: ${esc(x.v)}</li>`).join('')}</ul></details>`:''}</div>`;
@@ -470,7 +468,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 
 async function finish(){
   const c=S.cur,t=tally(),its=items(),skip=jumpSkip();
-  const rec={date:ymd(new Date(c.start)),start:c.start,end:Date.now(),phase:S.phase,done:t.done,total:t.total,
+  const di=$('#dateIn')?.value,rec={date:/^\d{4}-\d{2}-\d{2}$/.test(di||'')&&di<=ymd(new Date())?di:ymd(new Date()),start:c.start,end:Date.now(),phase:S.phase,done:t.done,total:t.total,
     pain:{...c.pain},alt:{d2:altOf('d2'),g1:altOf('g1')},mode:S.mode,cond:c.cond,jump:skip?'atlandı':'yapıldı',note:String(c.note||'').slice(0,2000),
     w:its.filter(e=>e.kg&&S.w[e.id]).map(e=>({n:e.name,v:String(S.w[e.id]).slice(0,40)}))};
   try{
@@ -504,8 +502,13 @@ document.addEventListener('click',e=>{
   if(a==='finish'){
     if(!S.cur){toast('Önce en az bir set işaretle');return}
     const t=tally();
-    dlg(`<h2>Seansı bitir</h2><p>${t.done}/${t.total} set · %${t.pct} tamamlandı.</p><label for="noteIn">Not (isteğe bağlı)</label><textarea id="noteIn" placeholder="Nasıl hissettin, dizde ya da belde bir şey oldu mu?">${esc(S.cur.note||'')}</textarea><div class="fin"><button class="btn sec2" data-act="x">Vazgeç</button><button class="btn pri" data-act="dofinish">Kaydet ve bitir</button></div>`);return}
+    dlg(`<h2>Seansı bitir</h2><p>${t.done}/${t.total} set · %${t.pct} tamamlandı.</p><label class="dl">Seansın tarihi<input type="date" id="dateIn" value="${ymd(new Date())}" max="${ymd(new Date())}"></label><label for="noteIn">Not (isteğe bağlı)</label><textarea id="noteIn" placeholder="Nasıl hissettin, dizde ya da belde bir şey oldu mu?">${esc(S.cur.note||'')}</textarea><div class="fin"><button class="btn sec2" data-act="x">Vazgeç</button><button class="btn pri" data-act="dofinish">Kaydet ve bitir</button></div>`);return}
   if(a==='dofinish'){b.disabled=true;finish().finally(()=>{b.disabled=false});return}
+  if(a==='edate'){const id=b.dataset.id,d=b.dataset.d,t=ymd(new Date());dlg(`<h2>Tarihi değiştir</h2><label class="dl">Seansın tarihi<input type="date" id="edIn" value="${esc(d)}" max="${t}"></label><div class="fin"><button class="btn sec2" data-act="x">Vazgeç</button><button class="btn pri" data-act="doedate" data-id="${esc(id)}">Kaydet</button></div>`);return}
+  if(a==='doedate'){const id=b.dataset.id,v=$('#edIn')?.value||'';if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||v>ymd(new Date())){toast('Geçerli bir tarih seç');return}close();
+    if(mode==='db')scol.doc(id).update({date:v}).then(()=>toast('Tarih değişti'),()=>st('Tarih değiştirilemedi'));
+    else{H=H.map(s=>s.id===id?{...s,date:v}:s);lsSet('vk_hist',H);renderHist();renderHead();toast('Tarih değişti')}
+    return}
   if(a==='del'){const id=b.dataset.id;dlg(`<h2>Seansı sil</h2><p>Bu seans geçmişten kalıcı olarak silinir.</p><div class="fin"><button class="btn sec2" data-act="x">Vazgeç</button><button class="btn pri" data-act="dodel" data-id="${esc(id)}">Sil</button></div>`);return}
   if(a==='dodel'){const id=b.dataset.id;close();
     if(mode==='db')scol.doc(id).delete().catch(()=>st('Silinemedi'));
