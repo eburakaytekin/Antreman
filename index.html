@@ -50,9 +50,9 @@ header .sub{opacity:.85;margin-top:4px}
 <header>
   <div class="wrap">
     <h1>Antrenman</h1>
-    <div class="sub">Voleybol kuvvet ve kondisyon programı</div>
+    <div class="sub" id="today"></div>
     <div class="stats">
-      <div class="stat"><b id="sWeek">0/2</b><span>Bu hafta</span></div>
+      <div class="stat"><b id="sWeek">0</b><span>Bu hafta seans</span></div>
       <div class="stat"><b id="sLast">–</b><span>Son seans</span></div>
       <div class="stat"><b id="sToday">%0</b><span>Bugün</span></div>
     </div>
@@ -430,7 +430,7 @@ function sortedH(){return[...H].filter(s=>s&&s.date).sort((a,b)=>String(b.date).
 function weekStart(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
 function renderHead(){
   const ws=ymd(weekStart(new Date())),n=H.filter(s=>s.date>=ws).length;
-  $('#sWeek').textContent=n+'/2';
+  $('#sWeek').textContent=n;$('#today').textContent=new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const L0=sortedH()[0];$('#sLast').textContent=L0?fmtD(pd(L0.date)):'–';
   const t=tally();$('#sToday').textContent='%'+t.pct;$('#pbar').style.width=t.pct+'%';
   document.querySelectorAll('#phaseSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===S.phase)));
@@ -459,23 +459,33 @@ const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{ret
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 function save(){S.t=Date.now();st(lsSet('vk_state',S)?'Telefona kaydedildi':'Kaydedilemedi')}
 async function flush(){}
-function boot(){mode='local';st(lsGet('vk_state')?'Telefona kaydedildi':'Hazır');try{navigator.storage?.persist?.()}catch{}}
+function boot(){mode='local';rollover();st(lsGet('vk_state')?'Telefona kaydedildi':'Hazır');try{navigator.storage?.persist?.()}catch{}}
+
+/* ---------- yeni gün ---------- */
+async function rollover(){
+  if(!S.cur)return;
+  const d=ymd(new Date(S.cur.start||Date.now()));if(d>=ymd(new Date()))return;
+  const any=Object.values(S.cur.sets||{}).some(a=>Array.isArray(a)&&a.some(Boolean));
+  if(any){if(await finish(d))toast(fmtD(pd(d),{day:'numeric',month:'long'})+' seansı geçmişe kaydedildi')}
+  else{S.cur=null;render();save()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){rollover();renderHead()}});
 
 /* ---------- dialogs ---------- */
 function dlg(html){$('#dlg').innerHTML=html;$('#ov').hidden=false;$('#dlg').querySelector('button,textarea')?.focus()}
 function close(){$('#ov').hidden=true}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
-async function finish(){
+async function finish(dayOverride){
   const c=S.cur,t=tally(),its=items(),skip=jumpSkip();
-  const di=$('#dateIn')?.value,rec={date:/^\d{4}-\d{2}-\d{2}$/.test(di||'')&&di<=ymd(new Date())?di:ymd(new Date()),start:c.start,end:Date.now(),phase:S.phase,done:t.done,total:t.total,
+  const di=dayOverride||$('#dateIn')?.value,rec={date:/^\d{4}-\d{2}-\d{2}$/.test(di||'')&&di<=ymd(new Date())?di:ymd(new Date()),start:c.start,end:Date.now(),phase:S.phase,done:t.done,total:t.total,
     pain:{...c.pain},alt:{d2:altOf('d2'),g1:altOf('g1')},mode:S.mode,cond:c.cond,jump:skip?'atlandı':'yapıldı',note:String(c.note||'').slice(0,2000),
     w:its.filter(e=>e.kg&&S.w[e.id]).map(e=>({n:e.name,v:String(S.w[e.id]).slice(0,40)}))};
   try{
     if(mode==='db')await scol.add(rec);
     else{H.unshift({...rec,id:'l'+rec.end});lsSet('vk_hist',H)}
   }catch(e){st(e?.code==='quota_exceeded'?'Depolama dolu, seans kaydedilemedi':'Seans kaydedilemedi');return}
-  const vis=new Set(its.map(e=>e.grp).filter(Boolean));for(const g of vis){const o=Object.keys(ALT[g]);S.next[g]=altOf(g)===o[0]?o[1]:o[0]}S.cur=null;close();render();await flush();toast('Seans kaydedildi');
+  const vis=new Set(its.map(e=>e.grp).filter(Boolean));for(const g of vis){const o=Object.keys(ALT[g]);S.next[g]=altOf(g)===o[0]?o[1]:o[0]}S.cur=null;close();render();save();await flush();if(!dayOverride)toast('Seans kaydedildi');return true;
 }
 
 /* ---------- events ---------- */
